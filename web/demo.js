@@ -29,7 +29,7 @@
   }
 
   async function text(rel) {
-    const r = await fetch(new URL(rel, BASE));
+    const r = await fetch(new URL(rel, BASE), { cache: "no-cache" });
     if (!r.ok) throw new Error(rel + " 를 받지 못했습니다 (" + r.status + ")");
     return r.text();
   }
