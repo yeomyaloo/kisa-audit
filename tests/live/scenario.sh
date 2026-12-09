@@ -90,3 +90,6 @@ weaken
 collect weakened
 harden
 collect hardened
+# sudo 로 돌렸으면 결과 폴더를 원래 사용자에게 돌려준다 (다음 단계가 일반 권한으로 결과 표를 씀)
+[ -n "${SUDO_UID:-}" ] && chown -R "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$OUT"
+exit 0

@@ -1,8 +1,12 @@
 # kisa-audit
 
+[![validate](https://github.com/yeomyaloo/kisa-audit/actions/workflows/validate.yml/badge.svg)](https://github.com/yeomyaloo/kisa-audit/actions/workflows/validate.yml)
+
 **KISA 주요정보통신기반시설 기술적 취약점 진단**을 Claude와 함께 하는 도구입니다. 기준은 2026판 상세가이드의 Unix 서버 항목(U-01~U-67)입니다.
 
 > **비공식 도구입니다.** 한국인터넷진흥원(KISA)이 만들거나 검증한 도구가 아니며 KISA와 관계가 없습니다. 「주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」(2026판)를 기준으로 개인이 구현했습니다. `rules/unix.json`의 양호·취약 기준과 조치 방법은 판정에 필요한 만큼만 짧게 요약한 것이고, 각 항목에 원문 쪽수를 달아 두었습니다. 실제 진단과 판단은 반드시 [KISA 원문 가이드](https://www.kisa.or.kr/2060204/form?postSeq=22)를 기준으로 하세요.
+
+**실제 리눅스 검증:** 푸시할 때마다 GitHub Actions가 Ubuntu 22.04·24.04 VM과 Rocky 9·AlmaLinux 9·Debian 12·Ubuntu 22.04 컨테이너에서 13개 항목(U-01·05·10·12·14·16·18·19·22·30·32·63·67)을 일부러 취약하게 바꿨다가 조치하면서, 판정이 "취약"에서 "양호"로 바뀌는지 확인합니다. 결과 표는 [Actions](https://github.com/yeomyaloo/kisa-audit/actions/workflows/validate.yml) 실행마다 Summary에 남습니다. 시나리오는 `tests/live/`에 있고, 시스템 설정을 바꾸므로 CI 밖에서는 실행을 거부합니다.
 
 **바로 써보기 (설치 없음):** https://yeomyaloo.github.io/kisa-audit/ — 판정 엔진이 브라우저 안(Pyodide)에서 돌아가므로, 올린 번들은 어디에도 전송되지 않습니다. 합성 데이터로 만든 샘플 3개(서버 조치 전·후, 컨테이너 이미지)가 미리 들어 있습니다. 레지스트리에서 이미지를 받는 기능은 브라우저 제약 때문에 설치판에서만 됩니다.
 
