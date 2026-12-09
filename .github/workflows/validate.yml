@@ -15,7 +15,7 @@ permissions:
 jobs:
   unit:
     name: unit tests (python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04   # ubuntu-latest(26.04)에는 3.9 빌드가 없음 — 엔진은 3.9 이상을 지원
     strategy:
       fail-fast: false
       matrix:
