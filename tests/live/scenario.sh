@@ -55,6 +55,112 @@ weaken() {
   useradd -M -d /home/kisa_nohome -s /bin/bash kisa_nohome               # U-32
   chmod 660 /etc/sudoers                                                 # U-63
   touch /var/log/kisa-live.log && chmod 666 /var/log/kisa-live.log       # U-67
+  weaken_accounts
+  if services; then weaken_services; fi
+}
+
+# ------------------------------------------------------------------ 계정·PAM·파일 (모든 환경)
+PAM_PASSWORD="/etc/pam.d/system-auth /etc/pam.d/password-auth /etc/pam.d/common-password"
+PAM_AUTH="/etc/pam.d/system-auth /etc/pam.d/password-auth /etc/pam.d/common-auth"
+existing() { for f in "$@"; do [ -e "$f" ] && echo "$f"; done; }
+set_def() {   # login.defs 키 값 바꾸기 (없으면 추가)
+  if grep -qE "^\s*$1\b" /etc/login.defs; then sed -i -E "s/^\s*$1\b.*/$1 $2/" /etc/login.defs; else echo "$1 $2" >> /etc/login.defs; fi
+}
+NOLOGIN="$(command -v nologin || echo /usr/sbin/nologin)"
+note_skip() { echo "$1 $2" >> "$OUT/skipped.txt"; echo "건너뜀: $1 ($2)"; }
+
+weaken_accounts() {
+  # U-02: 비밀번호 사용 기간 기준 미달
+  set_def PASS_MAX_DAYS 99999; set_def PASS_MIN_DAYS 0
+  rm -f /etc/security/pwquality.conf.d/kisa-live.conf
+  # U-03: 계정 잠금 모듈 줄을 주석 처리
+  for f in $(existing $PAM_AUTH); do sed -i -E 's/^(\s*auth.*pam_(faillock|tally2?)\.so.*)$/#\1/' "$f"; done
+  # U-04: /etc/passwd 에 해시를 직접 넣은 계정
+  useradd -M -s "$NOLOGIN" kisa_inline
+  sed -i -E 's/^kisa_inline:x:/kisa_inline:$6$kisalive$Zm9vYmFyYmF6cXV4:/' /etc/passwd
+  # U-06·08·31: 일반 사용자, su 제한 해제, 관리자 그룹 추가, 홈 디렉터리 777
+  useradd -m -s /bin/bash kisa_normal
+  [ -f /etc/pam.d/su ] && sed -i -E 's/^(\s*auth.*pam_wheel\.so.*)$/#\1/' /etc/pam.d/su
+  for su in /usr/bin/su /bin/su; do [ -f "$su" ] && chmod 4755 "$su"; done
+  usermod -aG root kisa_normal
+  chmod 777 /home/kisa_normal
+  # U-11: 로그인이 필요 없는 시스템 계정에 쉘
+  usermod -s /bin/bash daemon
+  # U-13: 신규 비밀번호 해시 MD5
+  set_def ENCRYPT_METHOD MD5
+  # U-21: syslog 설정 파일 권한
+  for f in /etc/rsyslog.conf /etc/syslog.conf; do [ -f "$f" ] && chmod 644 "$f"; done
+  # U-55: ftp 계정에 로그인 쉘
+  id ftp >/dev/null 2>&1 || useradd -r -M -s /bin/bash ftp
+  usermod -s /bin/bash ftp
+}
+
+harden_accounts() {
+  set_def PASS_MAX_DAYS 90; set_def PASS_MIN_DAYS 1                      # U-02
+  mkdir -p /etc/security/pwquality.conf.d
+  printf 'minlen = 8\nminclass = 3\n' > /etc/security/pwquality.conf.d/kisa-live.conf
+  if [ -n "$(existing $PAM_PASSWORD)" ]; then
+    for f in $(existing $PAM_PASSWORD); do echo "password requisite pam_pwhistory.so remember=4 use_authtok" >> "$f"; done
+  else
+    note_skip U-02 "PAM password 설정 파일 없음"
+  fi
+  if [ -n "$(existing $PAM_AUTH)" ]; then                                # U-03
+    for f in $(existing $PAM_AUTH); do echo "auth required pam_faillock.so authfail deny=5" >> "$f"; done
+  else
+    note_skip U-03 "PAM auth 설정 파일 없음"
+  fi
+  userdel kisa_inline                                                    # U-04
+  if [ -f /etc/pam.d/su ]; then echo "auth required pam_wheel.so use_uid" >> /etc/pam.d/su   # U-06
+  else note_skip U-06 "/etc/pam.d/su 없음"; fi
+  gpasswd -d kisa_normal root >/dev/null                                 # U-08
+  for u in daemon bin sys adm lp sync uucp nuucp mail news operator games gopher nobody listen; do  # U-11
+    id "$u" >/dev/null 2>&1 && [ "$u" != sync ] && usermod -s "$NOLOGIN" "$u" 2>/dev/null || true
+  done
+  set_def ENCRYPT_METHOD SHA512                                          # U-13
+  for f in /etc/rsyslog.conf /etc/syslog.conf; do [ -f "$f" ] && chmod 640 "$f"; done   # U-21
+  # U-31: 일반 사용자(UID 1000 이상) 홈의 타 사용자 쓰기 제거
+  awk -F: '$3>=1000 && $3<60000 {print $6}' /etc/passwd | while read -r h; do [ -d "$h" ] && chmod o-w "$h"; done
+  usermod -s "$NOLOGIN" ftp                                              # U-55
+}
+
+# ------------------------------------------------------------------ 서비스 (systemd 가 있는 VM 만)
+services() { [ "${KISA_SERVICES:-}" = 1 ]; }
+INETD_SVC=inetutils-inetd
+
+weaken_services() {
+  echo "== weaken services"
+  chmod 644 /etc/inetd.conf                                              # U-20
+  # U-27: r 서비스(rsh) 를 inetd 에 등록 + /root/.rhosts '+ +'
+  grep -q '^shell' /etc/inetd.conf || echo "shell stream tcp nowait root /usr/sbin/tcpd /usr/sbin/in.rshd" >> /etc/inetd.conf
+  printf '+ +\n' > /root/.rhosts && chmod 644 /root/.rhosts
+  sed -i 's/^#<off># telnet/telnet/' /etc/inetd.conf                     # U-52 (telnetd 는 설치 때 등록됨)
+  systemctl restart "$INETD_SVC"
+  sed -i -E 's/^\s*anonymous_enable=.*/anonymous_enable=YES/' /etc/vsftpd.conf   # U-35
+  for f in /etc/ftpusers /etc/vsftpd/ftpusers /etc/vsftpd.user_list; do [ -f "$f" ] && sed -i '/^root$/d' "$f"; done  # U-57
+  # U-50: Zone Transfer 를 모두에게
+  sed -i '/allow-transfer/d' /etc/bind/named.conf.options
+  sed -i 's/^options {/options {\n\tallow-transfer { any; };/' /etc/bind/named.conf.options
+  # U-60: SNMP community public
+  sed -i -E 's/^\s*((ro|rw)community6?|com2sec6?)\b/#&/' /etc/snmp/snmpd.conf
+  echo "rocommunity public localhost" >> /etc/snmp/snmpd.conf
+  # U-65: 시각 동기화 서비스 중지
+  for s in chrony chronyd systemd-timesyncd ntp ntpd; do systemctl stop "$s" 2>/dev/null || true; done
+  sleep 2
+}
+
+harden_services() {
+  echo "== harden services"
+  sed -i '/^shell stream/d' /etc/inetd.conf; rm -f /root/.rhosts          # U-27
+  sed -i 's/^telnet/#<off># telnet/' /etc/inetd.conf                     # U-52
+  chown root /etc/inetd.conf; chmod 600 /etc/inetd.conf                  # U-20
+  systemctl restart "$INETD_SVC"
+  sed -i -E 's/^\s*anonymous_enable=.*/anonymous_enable=NO/' /etc/vsftpd.conf    # U-35
+  grep -qx root /etc/ftpusers 2>/dev/null || echo root >> /etc/ftpusers  # U-57
+  sed -i 's/allow-transfer { any; };/allow-transfer { none; };/' /etc/bind/named.conf.options   # U-50
+  sed -i '/^rocommunity public localhost$/d' /etc/snmp/snmpd.conf        # U-60
+  echo "rocommunity Kisa2026live9 localhost" >> /etc/snmp/snmpd.conf
+  systemctl start chrony                                                 # U-65
+  sleep 3
 }
 
 harden() {
@@ -81,9 +187,13 @@ harden() {
   chmod 644 /etc/services                                                # U-22
   userdel kisa_nohome                                                    # U-32
   chmod 440 /etc/sudoers                                                 # U-63
-  # U-67: /var/log 바로 아래(수집 범위) 파일을 root 소유·644 이하로
+  harden_accounts
+  if services; then harden_services; fi
+  # U-67: /var/log 바로 아래(수집 범위) 파일을 root 소유·644 이하로 (서비스가 만든 로그까지 마지막에)
   find /var/log -maxdepth 2 -type f -exec chown root {} + -exec chmod go-wx,u-x {} +
 }
+
+rm -f "$OUT/skipped.txt"
 
 collect baseline
 weaken
