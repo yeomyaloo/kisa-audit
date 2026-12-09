@@ -1,0 +1,76 @@
+# 실제 리눅스에서 판정이 맞는지 검증한다.
+# 버리는 VM·컨테이너에서 항목을 일부러 취약하게 바꿨다가(→ '취약' 기대) 조치하고(→ '양호' 기대) 결과를 비교한다.
+# 결과 표는 각 실행의 Summary 에 남는다.
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: unit tests (python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.8", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+
+  vm:
+    name: live ${{ matrix.os }} (VM)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - name: weaken → harden 시나리오 (root)
+        run: sudo -E bash tests/live/scenario.sh "$PWD/live-out"
+      - name: 판정 비교
+        run: python3 tests/live/check.py live-out --label "${{ matrix.os }} VM"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-${{ matrix.os }}
+          path: live-out/result.md
+
+  container:
+    name: live ${{ matrix.image }} (container)
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["rockylinux:9", "almalinux:9", "debian:12", "ubuntu:22.04"]
+    env:
+      KISA_SKIP: "U-19"   # 컨테이너의 /etc/hosts 는 런타임이 마운트해서 권한을 바꿀 수 없음
+    steps:
+      - name: 패키지 (python3, sshd, sudo)
+        run: |
+          if command -v dnf >/dev/null; then
+            dnf install -y python3 openssh-server sudo shadow-utils findutils
+          else
+            apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3 openssh-server sudo netbase passwd
+          fi
+      - uses: actions/checkout@v4
+      - name: weaken → harden 시나리오 (root)
+        run: bash tests/live/scenario.sh "$PWD/live-out"
+      - name: 판정 비교
+        run: python3 tests/live/check.py live-out --label "${{ matrix.image }} container" --skip $KISA_SKIP
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-${{ matrix.image == 'rockylinux:9' && 'rocky9' || matrix.image == 'almalinux:9' && 'alma9' || matrix.image == 'debian:12' && 'debian12' || 'ubuntu2204' }}
+          path: live-out/result.md
