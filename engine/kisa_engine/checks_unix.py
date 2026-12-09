@@ -656,12 +656,15 @@ def u63(b):
 # ---------------------------------------------------------------- 5. 로그 관리
 @check("U-65")
 def u65(b):
-    on = b.process("chronyd", "ntpd", "systemd-timesyncd") + b.unit_on(
+    # 켜져 있어야 하는 항목이라 enabled 만으로는 부족 — 지금 실행 중인지(프로세스·active) 본다
+    on = b.process("chronyd", "ntpd", "systemd-timesyncd") + b.unit_active(
         "chronyd.service", "chrony.service", "ntpd.service", "ntp.service", "systemd-timesyncd.service")
     servers, ev = [], []
-    for p in ("/etc/chrony.conf", "/etc/chrony/chrony.conf", "/etc/ntp.conf"):
+    conf = ["/etc/chrony.conf", "/etc/chrony/chrony.conf", "/etc/ntp.conf"] +         b.glob("/etc/chrony/conf.d/", ".conf") + b.glob("/etc/chrony/sources.d/", ".sources") +         b.glob("/etc/chrony.d/", ".conf")
+    for p in conf:
         for n, line in b.numbered(p):
-            if re.match(r"(server|pool|peer)\s+\S+", line):
+            # refclock: 하이퍼바이저·GPS 시계 (예: Azure 의 refclock PHC /dev/ptp_hyperv)
+            if re.match(r"(server|pool|peer|refclock)\s+\S+", line):
                 servers.append(line)
                 ev.append("%s:%d  %s" % (p, n, line))
     ts = kv(b.lines("/etc/systemd/timesyncd.conf"), "NTP", "=")
@@ -673,7 +676,7 @@ def u65(b):
     ev.insert(0, "동기화 서비스: " + ", ".join(on))
     if not servers:
         return manual("동기화 서비스는 실행 중이나 서버 설정을 찾지 못함 — 기관 기준 NTP 서버 사용 여부 확인", ev)
-    return ok("시각 동기화 서비스 실행, 서버 %d개 설정" % len(servers), ev)
+    return ok("시각 동기화 서비스 실행, 시간 출처 %d개 설정" % len(servers), ev)
 
 
 @check("U-67")

@@ -42,6 +42,7 @@ CONTENT_FILES = [
     "/etc/vsftpd/ftpusers", "/etc/ftpusers", "/etc/vsftpd/user_list", "/etc/vsftpd.user_list",
     "/etc/named.conf", "/etc/bind/named.conf", "/etc/bind/named.conf.options",
     "/etc/chrony.conf", "/etc/chrony/chrony.conf", "/etc/ntp.conf", "/etc/systemd/timesyncd.conf",
+    "/etc/chrony/conf.d/*.conf", "/etc/chrony/sources.d/*.sources", "/etc/chrony.d/*.conf",
     "/etc/xinetd.d/*", "/etc/inetd.conf",
 ]
 

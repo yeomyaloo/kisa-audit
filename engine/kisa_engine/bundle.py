@@ -87,6 +87,10 @@ class Bundle(object):
                 out.append("%s(%s)" % (n, st))
         return out
 
+    def unit_active(self, *names):
+        """지금 실행 중(active)인 유닛만. '켜져 있어야 하는' 항목에 쓴다 (enabled 지만 멈춘 서비스는 제외)."""
+        return ["%s(active)" % n for n in names if "active" in (self.unit_state(n) or "").split("+")]
+
     def xinetd_enabled(self, service):
         path = "/etc/xinetd.d/" + service
         lines = self.lines(path)
