@@ -26,7 +26,7 @@ PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 HOST_RE = re.compile(r"^(?:[A-Za-z0-9._-]{1,64}@)?[A-Za-z0-9][A-Za-z0-9.:_-]{0,252}$")
 
 INSTRUCTIONS = """KISA 2026 주요정보통신기반시설 Unix 취약점 진단 도구입니다.
-순서: kisa_collect(또는 kisa_import_bundle) → kisa_get_results 로 취약·수동 확인 항목 보기
+순서: kisa_collect(서버) · kisa_collect_image(컨테이너 이미지) · kisa_import_bundle → kisa_get_results 로 취약·수동 확인 항목 보기
 → 수동 확인 항목은 kisa_get_item 으로 판단 기준을 보고 kisa_read_collected 로 수집된 설정을 읽어 판단,
   근거가 충분할 때만 kisa_record_judgment 로 기록 (부족하면 사용자에게 확인할 내용을 물음)
 → kisa_report 로 보고서. 조치 후 다시 수집하면 kisa_diff 로 전후 비교.
@@ -71,10 +71,10 @@ def t_get_item(args):
     raise ValueError("없는 항목 코드: %s (U-01 ~ U-67)" % code)
 
 
-def _run_collector(cmd, stdin_path=None):
+def _run_collector(cmd, stdin_path=None, timeout=300):
     stdin = open(stdin_path, "rb") if stdin_path else None
     try:
-        p = subprocess.run(cmd, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
+        p = subprocess.run(cmd, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
     finally:
         if stdin:
             stdin.close()
@@ -109,6 +109,20 @@ def t_collect(args):
     out = _summary(r)
     if warn:
         out["collector_warning"] = warn
+    return out
+
+
+def t_collect_image(args):
+    ref, tar = (args.get("image") or "").strip(), (args.get("tar_path") or "").strip()
+    if bool(ref) == bool(tar):
+        raise ValueError("image(레지스트리 이미지 이름) 또는 tar_path(docker save·export 파일) 중 하나만 주세요")
+    cmd = [sys.executable, COLLECTOR, "--platform", args.get("platform") or "linux/amd64"]
+    cmd += ["--image", ref] if ref else ["--image-tar", tar]
+    bundle, warn = _run_collector(cmd, timeout=1800)
+    r = store.save_bundle(bundle, args.get("label") or ref or os.path.basename(tar))
+    out = _summary(r)
+    out["image"] = r.get("image")
+    out["image_checks"] = [{k: x[k] for k in ("code", "title", "status_label", "summary")} for x in r.get("image_checks") or []]
     return out
 
 
@@ -190,6 +204,11 @@ TOOLS = [
       "root": dict(S, description="local 일 때만: 이 폴더를 / 로 보고 수집 (오프라인 사본·테스트)"),
       "port": {"type": "integer"}, "sudo": {"type": "boolean", "description": "원격에서 sudo -n 사용 (기본 true)"},
       "label": S}, ["target"]),
+    ("kisa_collect_image", t_collect_image,
+     "컨테이너 이미지를 실행하지 않고 점검한다. image 에 레지스트리 이미지 이름(nginx:1.25, ghcr.io/org/app:1.0 — docker 불필요, "
+     "공개 이미지는 익명, 비공개는 KISA_REGISTRY_* 환경변수) 또는 tar_path 에 docker save·OCI·docker export 파일. "
+     "KISA 항목에 더해 IMG-01~05(root 실행, 비밀값 환경변수, 노출 포트, SUID, 이미지 생성 시점)를 함께 본다.",
+     {"image": S, "tar_path": S, "platform": dict(S, description="기본 linux/amd64"), "label": S}, []),
     ("kisa_import_bundle", t_import_bundle, "다른 곳에서 collect.py 로 만든 번들 JSON 파일을 판정해 저장.",
      {"path": S, "label": S}, ["path"]),
     ("kisa_list_scans", t_list_scans, "저장된 점검 목록 (최근순).", {"limit": {"type": "integer"}}, []),

@@ -25,6 +25,19 @@
       <p id="upmsg" class="msg"></p>
     </section>
     <section class="card">
+      <h2>컨테이너 이미지 점검</h2>
+      <p class="muted small">이미지를 실행하지 않고 레이어만 읽어 점검합니다. docker 불필요.</p>
+      <form id="imgForm">
+        <input id="imgRef" placeholder="예: nginx:1.27, ghcr.io/org/app:1.0" required>
+        <select id="imgPlatform">
+          <option value="linux/amd64">linux/amd64</option>
+          <option value="linux/arm64">linux/arm64</option>
+        </select>
+        <button id="imgBtn">이미지 점검</button>
+      </form>
+      <p id="imgMsg" class="msg"></p>
+    </section>
+    <section class="card">
       <h2>점검 목록</h2>
       <ul id="scans" class="scans"></ul>
     </section>

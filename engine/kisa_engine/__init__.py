@@ -8,11 +8,11 @@ import json
 import os
 import time
 
-from . import checks_unix
+from . import checks_unix, container
 from .bundle import Bundle
 from .result import LABELS, MANUAL, ERROR, Verdict
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RULES_DIR = os.path.join(REPO_ROOT, "rules")
@@ -38,6 +38,11 @@ def evaluate(bundle_data, platform="unix"):
                 v = fn(b)
             except Exception as e:  # 한 항목의 오류가 전체 점검을 멈추지 않게
                 v = Verdict(ERROR, "판정 중 오류: %s: %s" % (type(e).__name__, e))
+        if container.is_image(b):
+            v2 = container.adjust(item["code"], v, b)
+            if v2 is not v:
+                auto = True
+                v = v2
         results.append({
             "code": item["code"], "title": item["title"], "category": item["category"],
             "severity": item["severity"], "auto": auto,
@@ -58,4 +63,15 @@ def evaluate(bundle_data, platform="unix"):
         "collector_errors": bundle_data.get("errors") or [],
         "counts": counts,
         "results": results,
+        "target_kind": "image" if container.is_image(b) else "host",
+        "image": _image_summary(bundle_data) if container.is_image(b) else None,
+        "image_checks": [{"code": c, "title": t, "status": v.status, "status_label": LABELS[v.status],
+                          "summary": v.summary, "evidence": v.evidence}
+                         for c, t, v in container.image_checks(b)],
     }
+
+
+def _image_summary(bundle_data):
+    i = bundle_data.get("image") or {}
+    return {k: i.get(k) for k in ("ref", "digest", "os", "architecture", "created", "user", "entrypoint", "cmd",
+                                  "exposed_ports", "layers", "platform", "note")}

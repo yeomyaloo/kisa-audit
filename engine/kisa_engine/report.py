@@ -20,6 +20,24 @@ def to_markdown(report, include_pass=True):
         "> 자동 판정은 수집 시점의 설정 파일·권한·서비스 상태만 근거로 합니다. "
         "'수동 확인'은 관리자 판단이 필요하거나 자동화하지 않은 항목입니다.",
         "",
+    ]
+    img = report.get("image")
+    if img:
+        out += ["> **컨테이너 이미지 점검**: 이미지를 실행하지 않고 레이어 파일만 읽었습니다. 실행 상태는 이미지 설정"
+                "(Entrypoint·EXPOSE)에서 추정했고, 호스트에서 점검할 항목(시각 동기화 등)은 '해당 없음'으로 표시합니다.",
+                "",
+                "- 이미지: `%s`%s" % (img.get("ref"), " (`%s`)" % img["digest"] if img.get("digest") else ""),
+                "- 플랫폼: %s/%s · 생성: %s · 레이어 %s개" % (img.get("os"), img.get("architecture"), img.get("created"),
+                                                       img.get("layers")),
+                "- 실행 사용자: %s · Entrypoint: %s · Cmd: %s · EXPOSE: %s" % (
+                    img.get("user") or "root(기본)", img.get("entrypoint") or "-", img.get("cmd") or "-",
+                    ", ".join(img.get("exposed_ports") or []) or "-"),
+                "", "## 컨테이너 이미지 추가 점검 (KISA 항목 외)", "",
+                "| 코드 | 항목 | 결과 | 요약 |", "|---|---|---|---|"]
+        for x in report.get("image_checks") or []:
+            out.append("| %s | %s | %s | %s |" % (x["code"], x["title"], x["status_label"], x["summary"].replace("|", "\\|")))
+        out += ["", "## KISA 항목", ""]
+    out += [
         "| 코드 | 중요도 | 항목 | 결과 | 요약 |",
         "|---|---|---|---|---|",
     ]

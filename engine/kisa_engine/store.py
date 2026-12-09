@@ -80,7 +80,8 @@ def list_scans():
             continue
         out.append({"id": r["id"], "label": r.get("label"), "host": r.get("host", {}).get("hostname"),
                     "os": r.get("host", {}).get("os"), "collected_at": r.get("collected_at"),
-                    "evaluated_at": r.get("evaluated_at"), "counts": r["counts"]})
+                    "evaluated_at": r.get("evaluated_at"), "counts": r["counts"],
+                    "kind": r.get("target_kind", "host")})
     return out
 
 

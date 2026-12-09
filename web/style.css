@@ -68,3 +68,8 @@ table.diff { width: 100%; border-collapse: collapse; background: var(--card); }
 .diff tr.regressed td:last-child { color: var(--fail); font-weight: 600; }
 @media (max-width: 860px) { .tiles { grid-template-columns: repeat(3, 1fr); } .body { padding-left: 14px; } }
 .diff td:not(:nth-child(3)), .diff th { white-space: nowrap; }
+.small { font-size: 12px; }
+.imgbox { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 14px 0 4px; }
+.imgbox h3 { margin: 0 0 6px; font-size: 14px; }
+.imgbox dd { word-break: break-all; }
+#imgForm button { width: 100%; }

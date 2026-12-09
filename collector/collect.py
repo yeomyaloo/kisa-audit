@@ -68,6 +68,11 @@ class Collector(object):
             # 테스트 픽스처: Windows 등에서 표현할 수 없는 소유자·권한을 여기서 지정
             with open(meta_path, encoding="utf-8") as f:
                 self.meta = json.load(f)
+        self.image = None
+        image_path = os.path.join(self.root, ".kisa-image.json")
+        if not self.live and os.path.exists(image_path):
+            with open(image_path, encoding="utf-8") as f:
+                self.image = json.load(f)
 
     # ---------- path helpers ----------
     def real(self, path):
@@ -86,6 +91,9 @@ class Collector(object):
         real = self.real(path)
         info = {"exists": os.path.lexists(real)}
         if not info["exists"]:
+            # 이미지 모드: 내용은 안 풀고 tar 헤더 메타데이터만 남긴 파일·디렉터리도 존재로 본다
+            if path in self.meta:
+                info.update(self.meta[path], exists=True)
             return info
         try:
             st = os.lstat(real)
@@ -222,6 +230,11 @@ class Collector(object):
 
     def logs(self):
         out = []
+        if self.image is not None:          # 이미지 모드: 로그 내용은 풀지 않으므로 메타데이터로 본다
+            for p, m in sorted(self.meta.items()):
+                if p.startswith("/var/log/") and m.get("type") == "file" and p.count("/") <= 4:
+                    out.append(dict(m, path=p, exists=True))
+            return out
         base = self.real("/var/log")
         if not os.path.isdir(base):
             return out
@@ -251,7 +264,10 @@ class Collector(object):
     def host(self):
         osr = self.read("/etc/os-release") or ""
         info = dict(re.findall(r'^(\w+)="?([^"\n]*)"?$', osr, re.M))
-        name = (self.read("/etc/hostname") or "").strip() or (socket.gethostname() if self.live else "fixture")
+        if self.image is not None:
+            name = self.image.get("ref") or "image"
+        else:
+            name = (self.read("/etc/hostname") or "").strip() or (socket.gethostname() if self.live else "fixture")
         return {"hostname": name, "os": info.get("PRETTY_NAME") or info.get("NAME", "unknown"),
                 "os_id": info.get("ID"), "os_version": info.get("VERSION_ID"),
                 "kernel": os.uname().release if (self.live and hasattr(os, "uname")) else None}
@@ -274,8 +290,30 @@ class Collector(object):
             "logs": self.logs(),
             "runtime": self.runtime(),
         }
+        if self.image is not None:
+            bundle["mode"] = "image:" + (self.image.get("ref") or "unknown")
+            bundle["mode_kind"] = "image"
+            bundle["image"] = self.image
+            bundle["special_files"] = self.special_files()
         bundle["errors"] = self.errors
         return bundle
+
+    def special_files(self):
+        """이미지 모드: SUID·SGID 파일과 world-writable 파일 (U-23·U-25 수동 확인 근거)."""
+        suid, ww = [], []
+        for p, m in sorted(self.meta.items()):
+            if m.get("type") != "file":
+                continue
+            try:
+                mode = int(m.get("mode", "0"), 8)
+            except ValueError:
+                continue
+            if mode & 0o6000:
+                suid.append({"path": p, "mode": m["mode"], "uid": m.get("uid")})
+            if mode & 0o002:
+                ww.append({"path": p, "mode": m["mode"], "uid": m.get("uid")})
+        return {"suid_sgid": suid[:300], "world_writable": ww[:300],
+                "suid_sgid_total": len(suid), "world_writable_total": len(ww)}
 
 
 def _has_plus(text):
@@ -339,12 +377,41 @@ def _units(errors):
     return units
 
 
+def collect_image(ref=None, tar_path=None, platform="linux/amd64", keep_root=None, progress=None):
+    """컨테이너 이미지를 부분 루트로 풀어 수집하고 번들을 돌려준다. 풀어 둔 폴더는 기본적으로 지운다
+    (/etc/shadow 등 원본이 남지 않게)."""
+    import shutil
+    import tempfile
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import image as image_mod
+    work = keep_root or tempfile.mkdtemp(prefix="kisa-image-")
+    try:
+        if tar_path:
+            image_mod.build_from_archive(tar_path, work)
+        else:
+            import registry
+            registry.pull(ref, work, platform, progress)
+        return Collector(work).collect()
+    finally:
+        if not keep_root:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="KISA 2026 Unix 점검용 읽기 전용 수집기")
     p.add_argument("--root", default="/", help="이 폴더를 / 로 보고 읽는다 (테스트·오프라인 분석용)")
     p.add_argument("--out", help="저장할 파일 (기본: 표준출력)")
+    g = p.add_argument_group("컨테이너 이미지 (실행하지 않고 점검)")
+    g.add_argument("--image", help="레지스트리에서 받을 이미지 (예: nginx:1.25, ghcr.io/org/app:1.0). docker 불필요")
+    g.add_argument("--image-tar", help="docker save / OCI archive / docker export 로 만든 tar 파일")
+    g.add_argument("--platform", default="linux/amd64", help="멀티 플랫폼 이미지에서 고를 플랫폼")
+    g.add_argument("--keep-root", help="풀어 둔 부분 루트를 지우지 않고 이 폴더에 남김 (디버깅용)")
     args = p.parse_args(argv)
-    bundle = Collector(args.root).collect()
+    if args.image or args.image_tar:
+        bundle = collect_image(args.image, args.image_tar, args.platform, args.keep_root,
+                               progress=lambda m: sys.stderr.write(m + "\n"))
+    else:
+        bundle = Collector(args.root).collect()
     text = json.dumps(bundle, ensure_ascii=False, indent=1)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:

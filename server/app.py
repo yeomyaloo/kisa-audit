@@ -10,6 +10,7 @@ API
   GET    /api/scans/<id>                 결과
   DELETE /api/scans/<id>
   GET    /api/scans/<id>/report.md       마크다운 보고서
+  POST   /api/images                     {"ref","platform","label"} 컨테이너 이미지를 받아 점검 (docker 불필요)
   POST   /api/scans/<id>/manual          {"code","status","note"} 수동 판정 기록
   GET    /api/diff?old=<id>&new=<id>     두 점검 비교
   GET    /collect.py                     수집기 내려받기 (대상 서버에서 실행)
@@ -19,6 +20,7 @@ API
 import argparse
 import json
 import os
+import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -94,6 +96,17 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(bundle, dict) or "files" not in bundle:
                         return self.fail(400, "collect.py 번들 형식이 아닙니다")
                     return self.send(201, store.save_bundle(bundle, q.get("label")))
+            if api == ["images"] and method == "POST":
+                b = self.body_json()
+                ref = (b.get("ref") or "").strip()
+                if not ref:
+                    return self.fail(400, "ref(이미지 이름)가 필요합니다")
+                cmd = [sys.executable, COLLECTOR, "--image", ref, "--platform", b.get("platform") or "linux/amd64"]
+                p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=1800)
+                if p.returncode != 0:
+                    return self.fail(502, "이미지 수집 실패: " + p.stderr.decode("utf-8", "replace").strip()[-400:])
+                bundle = json.loads(p.stdout.decode("utf-8"))
+                return self.send(201, store.save_bundle(bundle, b.get("label") or ref))
             if len(api) >= 2 and api[0] == "scans":
                 sid = api[1]
                 if len(api) == 2 and method == "GET":

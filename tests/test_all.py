@@ -115,7 +115,7 @@ class StoreMcpWebTest(unittest.TestCase):
                         {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         self.assertEqual(len(init), 2)
         self.assertEqual(init[0]["result"]["serverInfo"]["name"], "kisa-audit")
-        self.assertEqual(len(init[1]["result"]["tools"]), 10)
+        self.assertEqual(len(init[1]["result"]["tools"]), 11)
 
         before = self.call("kisa_collect", target="local", root=os.path.join(FIX, "rootfs-vuln"), label="web01")
         self.assertEqual(before["counts"]["fail"], len(EXPECT_VULN_FAIL))

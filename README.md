@@ -85,7 +85,42 @@ python3 server/app.py          # http://127.0.0.1:8765
 
 인증이 없으므로 기본으로 127.0.0.1에만 열립니다. 교차 출처 쓰기 요청도 차단합니다.
 
-### 2-c. 명령줄
+### 2-c. 컨테이너 이미지 점검 (docker 불필요)
+
+이미지를 **실행하지 않고** 레이어 파일만 읽어 점검합니다. docker 없이 레지스트리에서 직접 받습니다.
+
+```bash
+python3 collector/collect.py --image nginx:1.27 > bundle.json              # Docker Hub 공개 이미지
+python3 collector/collect.py --image ghcr.io/org/app:1.0 --platform linux/arm64
+python3 collector/collect.py --image-tar app.tar > bundle.json             # docker save / OCI archive / docker export
+```
+
+다른 경로로도 쓸 수 있습니다.
+- MCP: `kisa_collect_image(image="nginx:1.27")`
+- 대시보드: "컨테이너 이미지 점검" 칸
+
+동작 방식:
+- **비공개 레지스트리:** `KISA_REGISTRY_TOKEN`, 또는 `KISA_REGISTRY_USER`·`KISA_REGISTRY_PASSWORD` 환경변수로 인증합니다.
+- **디스크:** 점검에 필요한 경로(`/etc`, `/root`, `.rhosts` 등)만 풉니다. 나머지 파일은 tar 헤더의 소유자·권한만 기록합니다. 그래서 디스크를 거의 쓰지 않고(이미지당 1MB 미만), Windows에서도 원래 소유자·권한으로 판정합니다.
+- **검증과 정리:** 레이어는 sha256으로 검증하며 받습니다. 풀어 둔 임시 폴더는 수집이 끝나면 지웁니다(`/etc/shadow` 원본이 남지 않게).
+- **레이어 처리:** whiteout과 opaque 디렉터리를 반영합니다. 심볼릭 링크는 디스크에 만들지 않고 루트 안에서만 해석합니다.
+- **컨테이너 특성 반영:**
+  - 컨테이너는 Entrypoint 프로세스만 실행하므로, Entrypoint가 systemd나 supervisord 같은 것이 아니면 Finger·NFS·SNMP 등 서비스 항목을 "미실행"으로 판정합니다.
+  - 호스트에서 볼 항목(U-65 시각 동기화, 런타임이 주입하는 `/etc/hosts`)은 "해당 없음"으로, 그 이유와 함께 표시합니다.
+  - U-23·U-25는 SUID와 world writable 파일 목록을 근거로 붙여 줍니다.
+- **이미지 전용 추가 점검(IMG-01~05):** root 실행, 비밀값처럼 보이는 환경변수(값은 수집하지 않고 이름만), 관리·DB 포트 노출, SUID 파일, 오래된 이미지.
+
+실제로 돌려 본 결과 (2026-12):
+
+| 이미지 | 결과 | 주요 내용 |
+|---|---|---|
+| `alpine:3.20` | 양호 43 · 취약 1 | U-18 shadow 0640 |
+| `debian:12-slim` | 취약 2 | U-18, U-67 (btmp/wtmp 0660/0664) |
+| `nginx:1.27` | 취약 2 | 위와 같은 항목, 추가로 IMG-01 root 시작, IMG-05 601일 전 빌드 |
+
+받는 데는 각각 수 초가 걸렸습니다.
+
+### 2-d. 명령줄
 
 ```bash
 cd engine && python3 -m kisa_engine ../bundle.json --md --fails-only
@@ -114,7 +149,7 @@ python3 -m unittest discover -s tests -v
 
 ## 한계
 
-- v1은 **Unix(Linux) 서버 항목만** 지원합니다. Windows(W-), 보안장비, 네트워크, DBMS(D-), 웹(WEB-) 항목은 아직 없습니다.
+- **Unix(Linux) 서버와 Linux 컨테이너 이미지만** 지원합니다. 이미지 점검은 zstd 압축 레이어와 schema 1 manifest를 아직 지원하지 않습니다. Windows(W-), 보안장비, 네트워크, DBMS(D-), 웹(WEB-) 항목은 아직 없습니다.
 - 자동 판정은 수집 시점의 설정 파일, 권한, 서비스 상태만 근거로 합니다. 보고서는 공식 진단 결과를 대체하지 않습니다. 담당자가 확인한 뒤 사용하세요.
 - 수집은 **본인이 관리 권한을 가진 서버에서만** 하세요.
 

@@ -32,7 +32,7 @@ async function loadScans(selectId) {
   for (const s of scans) {
     const li = el("li");
     li.dataset.id = s.id;
-    li.append(el("b", null, s.label), el("small", null, `${s.os || ""} · ${s.evaluated_at}`));
+    li.append(el("b", null, (s.kind === "image" ? "[이미지] " : "") + s.label), el("small", null, `${s.os || ""} · ${s.evaluated_at}`));
     const bar = el("div", "mini");
     for (const k of ["fail", "manual", "pass"]) bar.append(el("span", k, `${LABEL[k]} ${s.counts[k]}`));
     li.append(bar);
@@ -66,6 +66,7 @@ function render() {
   actions.append(md, del);
   head.append(actions);
   v.append(head);
+  if (r.image) v.append(imageBlock(r));
 
   const total = r.results.length;
   const tiles = el("div", "tiles");
@@ -92,6 +93,35 @@ function render() {
   bar.append(cat, q);
   v.append(bar, el("div", "items"));
   renderItems();
+}
+
+function imageBlock(r) {
+  const i = r.image, box = el("section", "imgbox");
+  box.append(el("h3", null, "컨테이너 이미지"));
+  const dl = el("dl");
+  const rows = [
+    ["이미지", i.ref + (i.digest ? `  (${i.digest.slice(0, 19)}…)` : "")],
+    ["플랫폼", `${i.os || "-"}/${i.architecture || "-"} · 레이어 ${i.layers ?? "-"}개 · 생성 ${i.created || "-"}`],
+    ["실행", `사용자 ${i.user || "root(기본)"} · Entrypoint ${JSON.stringify(i.entrypoint || [])} · Cmd ${JSON.stringify(i.cmd || [])}`],
+    ["EXPOSE", (i.exposed_ports || []).join(", ") || "-"],
+  ];
+  for (const [k, val] of rows) dl.append(el("dt", null, k), el("dd", null, val));
+  box.append(dl, el("p", "muted small", "이미지를 실행하지 않고 레이어만 읽었습니다. 실행 상태는 이미지 설정에서 추정하며, 호스트에서 볼 항목은 '해당 없음'으로 표시합니다."));
+  const t = el("table", "diff");
+  const hr = el("tr");
+  for (const h of ["코드", "이미지 추가 점검", "결과", "요약"]) hr.append(el("th", null, h));
+  t.append(hr);
+  for (const x of r.image_checks || []) {
+    const tr = el("tr");
+    tr.append(el("td", null, x.code), el("td", null, x.title));
+    const st = el("td", "badge " + x.status, x.status_label);
+    const sm = el("td", null, x.summary);
+    if (x.evidence?.length) sm.title = x.evidence.join("\n");
+    tr.append(st, sm);
+    t.append(tr);
+  }
+  box.append(t);
+  return box;
 }
 
 function renderItems() {
@@ -152,6 +182,22 @@ $("#file").onchange = async e => {
     loadScans(r.id);
   } catch (err) { msg.textContent = "실패: " + err.message; }
   e.target.value = "";
+};
+
+$("#imgForm").onsubmit = async e => {
+  e.preventDefault();
+  const msg = $("#imgMsg"), btn = $("#imgBtn");
+  msg.textContent = "레지스트리에서 받는 중… (이미지 크기에 따라 수십 초)";
+  btn.disabled = true;
+  try {
+    const r = await api("/api/images", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: $("#imgRef").value.trim(), platform: $("#imgPlatform").value }),
+    });
+    msg.textContent = `완료: 취약 ${r.counts.fail} · 수동 확인 ${r.counts.manual}`;
+    loadScans(r.id);
+  } catch (err) { msg.textContent = "실패: " + err.message; }
+  btn.disabled = false;
 };
 
 $("#diffBtn").onclick = async () => {
