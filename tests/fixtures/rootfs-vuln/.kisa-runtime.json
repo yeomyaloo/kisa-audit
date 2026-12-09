@@ -1,0 +1,43 @@
+{
+ "processes": [
+  "sshd",
+  "xinetd",
+  "vsftpd",
+  "named",
+  "snmpd",
+  "rsyslogd"
+ ],
+ "listening": [
+  {
+   "proto": "tcp",
+   "port": 21
+  },
+  {
+   "proto": "tcp",
+   "port": 22
+  },
+  {
+   "proto": "tcp",
+   "port": 23
+  },
+  {
+   "proto": "tcp",
+   "port": 53
+  },
+  {
+   "proto": "tcp",
+   "port": 514
+  },
+  {
+   "proto": "udp",
+   "port": 161
+  }
+ ],
+ "units": {
+  "sshd.service": "enabled+active",
+  "vsftpd.service": "enabled+active",
+  "named.service": "enabled+active",
+  "snmpd.service": "enabled+active",
+  "chronyd.service": "disabled"
+ }
+}

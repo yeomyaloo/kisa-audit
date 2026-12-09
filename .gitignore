@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.tmp
+/bundle*.json
+*-kisa.md
+.claude/

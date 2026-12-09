@@ -1,0 +1,21 @@
+{
+ "processes": [
+  "sshd",
+  "chronyd",
+  "rsyslogd"
+ ],
+ "listening": [
+  {
+   "proto": "tcp",
+   "port": 22
+  },
+  {
+   "proto": "udp",
+   "port": 323
+  }
+ ],
+ "units": {
+  "sshd.service": "enabled+active",
+  "chronyd.service": "enabled+active"
+ }
+}

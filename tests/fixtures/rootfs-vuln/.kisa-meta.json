@@ -1,0 +1,160 @@
+{
+ "/etc/hosts": {
+  "mode": "0666",
+  "uid": 1000
+ },
+ "/etc/services": {
+  "mode": "0664",
+  "uid": 0
+ },
+ "/etc/os-release": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/rsyslog.conf": {
+  "mode": "0644",
+  "uid": 0
+ },
+ "/var/log/messages": {
+  "mode": "0644",
+  "uid": 0
+ },
+ "/var/log/secure": {
+  "mode": "0600",
+  "uid": 0
+ },
+ "/etc/hostname": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/passwd": {
+  "mode": "0666",
+  "uid": 0
+ },
+ "/etc/shadow": {
+  "mode": "0644",
+  "uid": 0
+ },
+ "/etc/group": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/login.defs": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/ssh/sshd_config": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/securetty": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/pam.d/login": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/pam.d/su": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/pam.d/system-auth": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/security/pwquality.conf": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/profile": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/root/.bashrc": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/xinetd.conf": {
+  "mode": "0644",
+  "uid": 0
+ },
+ "/etc/xinetd.d/telnet": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/xinetd.d/rsh": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/hosts.equiv": {
+  "mode": "0644",
+  "uid": 0
+ },
+ "/home/alice/.rhosts": {
+  "mode": "0644",
+  "uid": 1000
+ },
+ "/home/bob/.keep": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/vsftpd/vsftpd.conf": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/vsftpd/ftpusers": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/named.conf": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/snmp/snmpd.conf": {
+  "uid": 0,
+  "gid": 0,
+  "mode": "0644"
+ },
+ "/etc/sudoers": {
+  "mode": "0660",
+  "uid": 0
+ },
+ "/var/log/app.log": {
+  "mode": "0666",
+  "uid": 1000
+ },
+ "/usr/bin/su": {
+  "mode": "4755",
+  "uid": 0,
+  "gid": 0
+ },
+ "/home/alice": {
+  "mode": "0777",
+  "uid": 1000,
+  "type": "dir"
+ },
+ "/home/bob": {
+  "mode": "0755",
+  "uid": 0,
+  "type": "dir"
+ }
+}

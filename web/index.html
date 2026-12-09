@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kisa-audit · 주요정보통신기반시설 취약점 진단</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>kisa-audit</h1>
+  <span class="sub">KISA 2026 주요정보통신기반시설 기술적 취약점 진단 · Unix</span>
+</header>
+<main>
+  <aside>
+    <section class="card">
+      <h2>점검 결과 올리기</h2>
+      <ol class="howto">
+        <li>대상 서버에서 <a href="/collect.py" download>collect.py</a> 실행<br>
+          <code>sudo python3 collect.py &gt; bundle.json</code></li>
+        <li>만든 <code>bundle.json</code> 업로드</li>
+      </ol>
+      <input id="label" placeholder="이름 (선택, 예: web01)">
+      <label class="file">번들 선택 <input id="file" type="file" accept=".json,application/json"></label>
+      <p id="upmsg" class="msg"></p>
+    </section>
+    <section class="card">
+      <h2>점검 목록</h2>
+      <ul id="scans" class="scans"></ul>
+    </section>
+    <section class="card">
+      <h2>조치 전후 비교</h2>
+      <select id="diffOld"></select>
+      <select id="diffNew"></select>
+      <button id="diffBtn">비교</button>
+    </section>
+  </aside>
+  <section id="view" class="view">
+    <div class="empty">왼쪽에서 점검 결과를 고르거나 번들을 올려 주세요.</div>
+  </section>
+</main>
+<template id="itemTpl">
+  <details class="item">
+    <summary>
+      <span class="code"></span><span class="sev"></span><span class="title"></span>
+      <span class="badge"></span>
+    </summary>
+    <div class="body">
+      <p class="summary"></p>
+      <pre class="evidence"></pre>
+      <dl>
+        <dt>양호 기준</dt><dd class="good"></dd>
+        <dt>취약 기준</dt><dd class="bad"></dd>
+        <dt>조치 방법</dt><dd class="fix"></dd>
+        <dt>가이드</dt><dd class="page"></dd>
+      </dl>
+      <form class="judge">
+        <strong>판정 기록</strong>
+        <select name="status">
+          <option value="pass">양호</option><option value="fail">취약</option><option value="na">해당 없음</option>
+        </select>
+        <input name="note" placeholder="근거 (예: 담당자 확인 — 업무상 필요한 계정)" required>
+        <button>저장</button>
+      </form>
+    </div>
+  </details>
+</template>
+<script src="/app.js"></script>
+</body>
+</html>

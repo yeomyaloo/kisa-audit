@@ -1,0 +1,4 @@
+auth required pam_env.so
+auth sufficient pam_unix.so
+password requisite pam_pwquality.so retry=3
+password sufficient pam_unix.so sha512 shadow

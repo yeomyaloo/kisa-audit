@@ -1,0 +1,5 @@
+root:x:0:root,alice
+wheel:x:10:
+ftp:x:50:
+alice:x:1000:
+carol:x:1002:

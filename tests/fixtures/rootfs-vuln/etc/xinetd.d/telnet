@@ -1,0 +1,5 @@
+service telnet
+{
+  disable = no
+  server = /usr/sbin/in.telnetd
+}
