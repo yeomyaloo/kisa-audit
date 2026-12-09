@@ -7,6 +7,7 @@ let current = null;
 let filter = { status: "all", category: "all", q: "" };
 
 async function api(path, opts = {}) {
+  if (window.demoApi) return window.demoApi(path, opts);
   const res = await fetch(path, opts);
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
   if (!res.ok) throw new Error(data.error || res.statusText);
@@ -57,6 +58,12 @@ function render() {
   const actions = el("div", "actions");
   const md = el("a", "btn", "보고서 (.md)");
   md.href = `/api/scans/${encodeURIComponent(r.id)}/report.md`;
+  if (window.demoApi) md.onclick = async e => {
+    e.preventDefault();
+    const blob = new Blob([await api(md.getAttribute("href"))], { type: "text/markdown" });
+    const a = el("a"); a.href = URL.createObjectURL(blob); a.download = `${r.id}.md`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   const del = el("button", "btn ghost", "삭제");
   del.onclick = async () => {
     if (!confirm(`${r.label} 점검 결과를 삭제할까요?`)) return;
@@ -217,4 +224,4 @@ $("#diffBtn").onclick = async () => {
   v.append(d.changes.length ? t : el("div", "empty", "달라진 항목 없음"));
 };
 
-loadScans().catch(e => $("#view").replaceChildren(el("div", "empty", "서버 연결 실패: " + e.message)));
+loadScans().catch(e => $("#view").replaceChildren(el("div", "empty", (window.KISA_DEMO ? "데모 시작 실패: " : "서버 연결 실패: ") + e.message)));

@@ -73,3 +73,4 @@ table.diff { width: 100%; border-collapse: collapse; background: var(--card); }
 .imgbox h3 { margin: 0 0 6px; font-size: 14px; }
 .imgbox dd { word-break: break-all; }
 #imgForm button { width: 100%; }
+.demo-banner { background: #fff7e0; color: #6b4e00; border-bottom: 1px solid #f0d890; padding: 8px 16px; font-size: 13px; }
