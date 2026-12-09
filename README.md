@@ -124,6 +124,7 @@ python3 collector/collect.py --image-tar app.tar > bundle.json             # doc
   - 호스트에서 볼 항목(U-65 시각 동기화, 런타임이 주입하는 `/etc/hosts`)은 "해당 없음"으로, 그 이유와 함께 표시합니다.
   - U-23·U-25는 SUID와 world writable 파일 목록을 근거로 붙여 줍니다.
 - **이미지 전용 추가 점검(IMG-01~05):** root 실행, 비밀값처럼 보이는 환경변수(값은 수집하지 않고 이름만), 관리·DB 포트 노출, SUID 파일, 오래된 이미지.
+  - IMG-01은 root로 시작해도 entrypoint 셸 스크립트가 `gosu`·`su-exec`·`setpriv --reuid` 등으로 권한을 낮추면 "취약" 대신 "수동 확인"으로 두고, 그 줄을 근거로 붙입니다(스크립트 전체는 번들에 남기지 않음). 공식 `redis:7-alpine`은 `setpriv --reuid redis`, `postgres:16-alpine`은 `gosu postgres` 줄이 잡힙니다. `nginx`는 master 프로세스가 실제로 root라 그대로 취약입니다.
 
 실제로 돌려 본 결과 (2026-12):
 

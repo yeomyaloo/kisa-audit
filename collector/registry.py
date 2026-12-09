@@ -19,7 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from image import ImageError, RootBuilder, _pick_platform, summarize_config
+from image import ImageError, RootBuilder, _pick_platform, entrypoint_scripts, summarize_config
 
 UA = "kisa-audit/0.2"
 ACCEPT_MANIFEST = ", ".join([
@@ -150,7 +150,7 @@ def pull(ref, dest, platform="linux/amd64", progress=None):
     if "layers" not in man:
         raise ImageError("이미지 manifest 형식이 아님 (schema 1 은 미지원)")
     cfg = c.blob_json(man["config"]["digest"])
-    b = RootBuilder(dest)
+    b = RootBuilder(dest, entrypoint_scripts(cfg))
     total = 0
     for i, layer in enumerate(man["layers"], 1):
         if progress:

@@ -36,6 +36,30 @@ META_PREFIXES = ("etc/", "root/", "home/", "var/log/", "usr/bin/su", "bin/su", "
 SECRETISH = re.compile(r"PASS(WORD|WD)?|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIAL|AUTH|_KEY$|^KEY$", re.I)
 
 
+# entrypoint 스크립트가 서비스 프로세스를 일반 사용자로 띄우는 흔한 방법
+DROP_RE = re.compile(r"\b(gosu|su-exec|setpriv\s+.*--reuid|chroot\s+--userspec|runuser|s6-setuidgid|setuidgid|chpst\s+-u)\b"
+                     r"|\bsu\s+(-s\s+\S+\s+)?\S+\s+-c\b|\bsudo\s+-u\s+\S+")
+SCRIPT_DIRS = ("usr/local/bin", "usr/bin", "bin", "usr/local/sbin", "usr/sbin", "")
+
+
+def entrypoint_scripts(cfg):
+    """Entrypoint·Cmd 의 첫 프로그램 경로 후보 (내용을 풀어 권한 낮춤 여부를 본다)."""
+    c = (cfg or {}).get("config") or (cfg or {}).get("Config") or {}
+    out = set()
+    for argv in (c.get("Entrypoint") or [], c.get("Cmd") or []):
+        for a in argv[:2]:
+            if not a or a.startswith("-") or " " in a:
+                continue
+            name = a.lstrip("/")
+            if "/" in name:
+                n = _norm(name)
+                if n:
+                    out.add(n)
+            elif name.endswith(".sh") or "entrypoint" in name:
+                out.update(posixpath.join(d, name) if d else name for d in SCRIPT_DIRS)
+    return sorted(out)
+
+
 class ImageError(Exception):
     pass
 
@@ -69,8 +93,9 @@ def _wants_meta(p, mode, kind):
 class RootBuilder(object):
     """레이어를 순서대로 적용해 dest 에 부분 루트를 만든다."""
 
-    def __init__(self, dest):
+    def __init__(self, dest, extra_content=()):
         self.dest = os.path.abspath(dest)
+        self.extra = set(extra_content)   # 내용까지 풀 추가 경로 (entrypoint 스크립트 후보)
         self.meta = {}            # '/etc/passwd' → {type, mode, uid, gid, owner?, link?}
         self.skipped = []
         self.layers = 0
@@ -162,7 +187,10 @@ class RootBuilder(object):
                     self.meta["/" + p] = entry
                 elif ("/" + p) in self.meta:
                     del self.meta["/" + p]
-                if kind == "file" and _wants_content(p):
+                if kind == "file" and p in self.extra and not _wants_content(p):
+                    if m.size <= MAX_FILE:            # 큰 파일은 스크립트가 아닌 실행 파일 — 조용히 건너뜀
+                        self._write(p, tf.extractfile(m).read())
+                elif kind == "file" and _wants_content(p):
                     if m.size > MAX_FILE:
                         self.skipped.append(p + " (내용 생략: 너무 큼)")
                     else:
@@ -170,8 +198,27 @@ class RootBuilder(object):
                 elif kind == "dir" and _wants_content(p + "/"):
                     os.makedirs(self._real(p), exist_ok=True)
         for p, target in pending_links:
-            if target and _wants_content(p) and os.path.isfile(self._real(target)):
+            if target and (_wants_content(p) or p in self.extra) and os.path.isfile(self._real(target)):
                 shutil.copyfile(self._real(target), self._real(p))
+
+    def _privilege_drop(self):
+        """entrypoint 스크립트에서 권한을 낮추는 줄만 뽑는다 (스크립트 전체는 남기지 않음)."""
+        found = []
+        for p in sorted(self.extra):
+            real = self._real(p)
+            if not os.path.isfile(real) or os.path.getsize(real) > MAX_FILE:
+                continue
+            with open(real, "rb") as f:
+                if f.read(2) != b"#!":              # 셸 스크립트만 (실행 파일 안의 문자열은 보지 않음)
+                    continue
+            with io.open(real, encoding="utf-8", errors="replace") as f:
+                for n, line in enumerate(f, 1):
+                    t = line.strip()
+                    if t and not t.startswith("#") and DROP_RE.search(t):
+                        found.append({"script": "/" + p, "line": n, "text": t[:200]})
+                        if len(found) >= 10:
+                            return found
+        return found
 
     # ---------------------------------------------------------------- symlinks
     def _resolve(self, p, depth=0):
@@ -204,6 +251,7 @@ class RootBuilder(object):
 
     def finish(self, runtime, image_info):
         self.resolve_links()
+        image_info = dict(image_info, privilege_drop=self._privilege_drop())
         os.makedirs(self.dest, exist_ok=True)
         with io.open(os.path.join(self.dest, ".kisa-meta.json"), "w", encoding="utf-8") as f:
             json.dump(self.meta, f, ensure_ascii=False)
@@ -283,7 +331,7 @@ def build_from_archive(path, dest):
             cfg = read_json(blob(man["config"]))
             layers = [blob(l) for l in man["layers"]]
             ref = (desc.get("annotations") or {}).get("org.opencontainers.image.ref.name")
-        b = RootBuilder(dest)
+        b = RootBuilder(dest, entrypoint_scripts(cfg))
         if layers is None:                   # docker export: 파일 자체가 루트 파일시스템
             outer.close()
             with open(path, "rb") as f:

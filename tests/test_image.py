@@ -185,6 +185,33 @@ class ImageTest(unittest.TestCase):
         self.assertEqual(r["IMG-01"]["status"], "na")
         self.assertIn("docker export", b["image"]["note"])
 
+    def test_entrypoint_privilege_drop(self):
+        # 공식 redis 방식: root 로 시작해 docker-entrypoint.sh 가 gosu 로 권한을 낮춤 → 취약 대신 수동 확인
+        script = ('#!/bin/sh\nset -e\n# gosu redis 는 주석이라 무시\n'
+                  'if [ "$1" = "redis-server" -a "$(id -u)" = "0" ]; then\n'
+                  '  exec gosu redis "$0" "$@"\nfi\nexec "$@"\n')
+        lay = layer([("etc", "dir", None, 0o755, 0), ("etc/passwd", "file", PASSWD, 0o644, 0),
+                     ("usr/local/bin/docker-entrypoint.sh", "file", script, 0o755, 0),
+                     ("usr/local/bin/redis-server", "file", "ELF runuser gosu", 0o755, 0)])
+        cfg = {"os": "linux", "created": "2026-12-01T00:00:00Z",
+               "config": {"User": "", "Entrypoint": ["docker-entrypoint.sh"], "Cmd": ["redis-server"]}}
+        path = os.path.join(TMP, "redis.tar")
+        with tarfile.open(path, "w") as tf:
+            for name, data in (("cfg.json", json.dumps(cfg).encode()), ("l/layer.tar", lay),
+                               ("manifest.json", json.dumps([{"Config": "cfg.json", "Layers": ["l/layer.tar"]}]).encode())):
+                ti = tarfile.TarInfo(name)
+                ti.size = len(data)
+                tf.addfile(ti, io.BytesIO(data))
+        b = collect.collect_image(tar_path=path)
+        drops = b["image"]["privilege_drop"]
+        self.assertEqual([(d["script"], d["line"]) for d in drops], [("/usr/local/bin/docker-entrypoint.sh", 5)])
+        self.assertNotIn("set -e", json.dumps(b, ensure_ascii=False))   # 스크립트 전체는 번들에 남기지 않음
+        r = by(evaluate(b))
+        self.assertEqual(r["IMG-01"]["status"], "manual")
+        self.assertTrue(any("gosu redis" in e for e in r["IMG-01"]["evidence"]))
+        # 원래 합성 이미지(sshd 직접 실행)는 그대로 취약
+        self.assertEqual(self.bundle["image"]["privilege_drop"], [])
+
     def test_parse_ref(self):
         self.assertEqual(registry.parse_ref("nginx"), ("registry-1.docker.io", "library/nginx", "latest"))
         self.assertEqual(registry.parse_ref("bitnami/redis:7.2"), ("registry-1.docker.io", "bitnami/redis", "7.2"))

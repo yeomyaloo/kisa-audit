@@ -119,13 +119,19 @@ def image_checks(b):
         out.append(("IMG-01", "컨테이너 실행 사용자", na("이미지 설정이 없는 파일 (docker export) — 실행 사용자 알 수 없음")))
     elif user in ("", "root", "0", "0:0", "root:root"):
         ev = ["User=%r" % user]
-        entry = " ".join(img.get("entrypoint") or [])
-        if "entrypoint" in entry or "gosu" in entry or "su-exec" in entry:
-            ev.append("Entrypoint(%s) 스크립트가 gosu·su-exec 등으로 권한을 낮출 수 있음 — 스크립트를 확인해 "
-                      "실제 서비스 프로세스 사용자를 판단 (예: 공식 redis·postgres 이미지)" % entry)
-        out.append(("IMG-01", "컨테이너 실행 사용자",
-                    bad("root 로 시작함 (USER 지시어 없음 또는 root) — 컨테이너 탈출 시 피해가 커짐. "
-                        "Dockerfile 에 USER 로 일반 사용자 지정 권장", ev)))
+        drops = img.get("privilege_drop") or []
+        if drops:
+            ev += ["%s:%d  %s" % (d["script"], d["line"], d["text"]) for d in drops]
+            out.append(("IMG-01", "컨테이너 실행 사용자",
+                        manual("root 로 시작하지만 entrypoint 스크립트가 권한을 낮춤 (공식 redis·postgres 방식) — "
+                               "근거 줄의 조건(예: 첫 인자가 서비스 이름일 때만)에서 실제 서비스가 일반 사용자로 도는지 확인", ev)))
+        else:
+            entry = " ".join(img.get("entrypoint") or [])
+            if entry and "privilege_drop" not in img:
+                ev.append("Entrypoint(%s) — 이 번들은 entrypoint 스크립트를 살피지 않은 수집기로 만들어짐" % entry)
+            out.append(("IMG-01", "컨테이너 실행 사용자",
+                        bad("root 로 시작함 (USER 지시어 없음 또는 root) — 컨테이너 탈출 시 피해가 커짐. "
+                            "Dockerfile 에 USER 로 일반 사용자 지정 권장", ev)))
     else:
         out.append(("IMG-01", "컨테이너 실행 사용자", ok("일반 사용자로 실행 (%s)" % user)))
 
