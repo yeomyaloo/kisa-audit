@@ -1,16 +1,28 @@
 {
   "name": "kisa-audit",
   "displayName": "kisa-audit: KISA 주요정보통신기반시설 취약점 진단",
-  "version": "0.1.0",
-  "description": "KISA 2026 주요정보통신기반시설 기술적 취약점 분석·평가 상세가이드의 Unix 항목(U-01~U-67)을 진단합니다. 읽기 전용 수집기로 서버 설정을 모으고, 31개 항목을 자동 판정하며, 나머지는 Claude가 수집된 설정을 읽고 근거와 함께 판정을 기록합니다. Markdown 보고서·조치 전후 비교·웹 대시보드 포함. Python 3.6+ 표준 라이브러리만 사용.",
-  "author": { "name": "hwiju yeom", "url": "https://github.com/yeomyaloo" },
+  "version": "0.2.0",
+  "description": "KISA 2026 주요정보통신기반시설 기술적 취약점 분석·평가 상세가이드의 Unix 항목(U-01~U-67)을 진단합니다. 읽기 전용 수집기로 서버 설정을 모으고 31개 항목을 자동 판정하며, 나머지는 Claude가 수집된 설정을 읽고 근거와 함께 판정을 기록합니다. 컨테이너 이미지도 실행하지 않고 점검합니다(docker 불필요). Markdown 보고서·조치 전후 비교·웹 대시보드 포함. Python 3.6+ 표준 라이브러리만 사용.",
+  "author": {
+    "name": "hwiju yeom",
+    "url": "https://github.com/yeomyaloo"
+  },
   "homepage": "https://github.com/yeomyaloo/kisa-audit",
   "repository": "https://github.com/yeomyaloo/kisa-audit",
-  "keywords": ["security", "kisa", "compliance", "linux", "hardening", "audit", "mcp", "주요정보통신기반시설"],
+  "keywords": [
+    "security",
+    "kisa",
+    "compliance",
+    "linux",
+    "hardening",
+    "audit",
+    "mcp",
+    "주요정보통신기반시설"
+  ],
   "mcpServers": {
     "kisa-audit": {
-      "command": "python3",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/server.py"]
+      "command": "${CLAUDE_PLUGIN_ROOT}/mcp/run"
     }
-  }
+  },
+  "license": "MIT"
 }

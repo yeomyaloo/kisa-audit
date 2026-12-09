@@ -41,8 +41,9 @@ kisa-audit/
 ### 1. 수집 (대상 Linux 서버에서)
 
 ```bash
+curl -fsSLO https://raw.githubusercontent.com/yeomyaloo/kisa-audit/main/collector/collect.py
 sudo python3 collect.py > bundle.json
-# 또는 내 PC에서 원격으로
+# 또는 이 저장소를 받은 내 PC에서 원격으로 (대상 서버에 파일을 남기지 않음)
 ssh admin@web01 'sudo python3 -' < collector/collect.py > bundle.json
 ```
 
@@ -57,11 +58,11 @@ ssh admin@web01 'sudo python3 -' < collector/collect.py > bundle.json
 /plugin marketplace add yeomyaloo/kisa-audit
 /plugin install kisa-audit@kisa-audit
 
-# 또는 MCP 서버만
-claude mcp add kisa-audit -- python3 /path/to/kisa-audit/mcp/server.py
+# 또는 MCP 서버만 (git clone https://github.com/yeomyaloo/kisa-audit 후)
+claude mcp add kisa-audit -- /path/to/kisa-audit/mcp/run
 ```
 
-Windows에서는 `python3`가 스토어 바로가기일 수 있습니다. 그럴 때는 `python` 실행 파일의 전체 경로로 등록하세요.
+`mcp/run`(Windows는 `mcp/run.cmd`)이 동작하는 Python 3을 찾아 서버를 띄웁니다. Windows의 `python3` 스토어 바로가기는 건너뜁니다. Windows 10 + Claude Code 2.1에서 플러그인 설치 후 `claude mcp list`가 Connected로 나오는 것을 확인했습니다.
 
 대화 예시:
 > web01 서버 KISA 진단해 줘 (`admin@web01`, sudo 가능)
@@ -168,6 +169,10 @@ python3 -m unittest discover -s tests -v
 - **Unix(Linux) 서버와 Linux 컨테이너 이미지만** 지원합니다. 이미지 점검은 zstd 압축 레이어와 schema 1 manifest를 아직 지원하지 않습니다. Windows(W-), 보안장비, 네트워크, DBMS(D-), 웹(WEB-) 항목은 아직 없습니다.
 - 자동 판정은 수집 시점의 설정 파일, 권한, 서비스 상태만 근거로 합니다. 보고서는 공식 진단 결과를 대체하지 않습니다. 담당자가 확인한 뒤 사용하세요.
 - 수집은 **본인이 관리 권한을 가진 서버에서만** 하세요.
+
+## 라이선스
+
+[MIT](LICENSE). KISA 가이드 원문은 이 저장소에 들어 있지 않으며, `rules/unix.json`의 요약은 판정에 필요한 만큼만 옮긴 것입니다.
 
 ## 출처
 

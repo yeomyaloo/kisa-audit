@@ -1,12 +1,16 @@
 {
   "name": "kisa-audit",
-  "owner": { "name": "hwiju yeom", "url": "https://github.com/yeomyaloo" },
+  "owner": {
+    "name": "hwiju yeom",
+    "url": "https://github.com/yeomyaloo"
+  },
   "description": "KISA 2026 주요정보통신기반시설 Unix 취약점 진단 (MCP server + skill)",
   "plugins": [
     {
       "name": "kisa-audit",
       "source": "./",
-      "description": "KISA 2026 상세가이드 Unix U-01~U-67 진단: 읽기 전용 수집, 자동 판정 31개, 수동 항목은 Claude가 근거와 함께 판정, 보고서·전후 비교."
+      "description": "KISA 2026 상세가이드 Unix U-01~U-67 진단: 읽기 전용 수집, 자동 판정 31개, 수동 항목은 Claude가 근거와 함께 판정, 컨테이너 이미지 점검, 보고서·전후 비교.",
+      "version": "0.2.0"
     }
   ]
 }
