@@ -67,6 +67,14 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("본문이 없거나 너무 큽니다")
         return json.loads(self.rfile.read(n).decode("utf-8"))
 
+    def local_host(self):
+        """Host 헤더가 루프백 이름인지 (--allow-remote 면 검사 안 함)."""
+        if self.server.allow_remote:
+            return True
+        host = self.headers.get("Host", "")
+        name = host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
+        return name in ("127.0.0.1", "localhost", "[::1]")
+
     def same_origin(self):
         """브라우저발 교차 출처 쓰기 요청 차단 (CSRF·DNS rebinding 완화)."""
         origin = self.headers.get("Origin")
@@ -80,6 +88,9 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         parts = [p for p in u.path.split("/") if p]
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        # DNS rebinding 방어: 외부 이름(evil.example → 127.0.0.1)으로 들어온 요청은 읽기도 거부
+        if not self.local_host():
+            return self.fail(403, "허용되지 않은 Host")
         if method != "GET" and not self.same_origin():
             return self.fail(403, "교차 출처 요청 거부")
         try:

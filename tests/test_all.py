@@ -178,6 +178,11 @@ class StoreMcpWebTest(unittest.TestCase):
             # 정적 파일 경로 이탈 차단
             with self.assertRaises(urllib.error.HTTPError):
                 urllib.request.urlopen(base + "/..%2F..%2Fengine%2Fkisa_engine%2Fstore.py")
+            # DNS rebinding: Host 가 localhost 가 아니면 읽기(GET)도 거부 (위협 모델 I-2)
+            rebind = urllib.request.Request(base + "/api/scans", headers={"Host": "evil.example:%d" % srv.server_address[1]})
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                urllib.request.urlopen(rebind)
+            self.assertEqual(cm.exception.code, 403)
         finally:
             srv.shutdown()
 

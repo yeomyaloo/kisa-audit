@@ -9,6 +9,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -211,6 +212,16 @@ class ImageTest(unittest.TestCase):
         self.assertTrue(any("gosu redis" in e for e in r["IMG-01"]["evidence"]))
         # 원래 합성 이미지(sshd 직접 실행)는 그대로 취약
         self.assertEqual(self.bundle["image"]["privilege_drop"], [])
+
+    def test_registry_token_not_sent_to_other_host_on_redirect(self):
+        # 레이어 다운로드가 CDN 으로 리다이렉트될 때 레지스트리 토큰이 따라가면 안 됨 (위협 모델 I-3)
+        h = registry._StripAuthOnRedirect()
+        req = urllib.request.Request("https://registry.example/v2/a/blobs/sha256:x",
+                                     headers={"Authorization": "Bearer SECRET"})
+        other = h.redirect_request(req, None, 307, "", {}, "https://cdn.other.example/blob")
+        self.assertIsNone(other.get_header("Authorization"))
+        same = h.redirect_request(req, None, 307, "", {}, "https://registry.example/v2/a/blobs/2")
+        self.assertEqual(same.get_header("Authorization"), "Bearer SECRET")
 
     def test_parse_ref(self):
         self.assertEqual(registry.parse_ref("nginx"), ("registry-1.docker.io", "library/nginx", "latest"))

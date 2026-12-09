@@ -28,9 +28,13 @@ def _path(kind, scan_id):
 
 
 def _write(path, obj):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    # 번들에는 서버 설정 원본이 들어 있으므로 같은 PC 의 다른 사용자가 읽지 못하게 (Unix: 0700/0600)
+    root = data_dir()
+    os.makedirs(root, mode=0o700, exist_ok=True)
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     tmp = path + ".tmp"
-    with io.open(tmp, "w", encoding="utf-8") as f:
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with io.open(fd, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=1)
     os.replace(tmp, path)
 

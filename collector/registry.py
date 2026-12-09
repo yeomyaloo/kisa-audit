@@ -55,6 +55,21 @@ def parse_ref(ref):
     return registry, repo, reference
 
 
+class _StripAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """다른 호스트(레이어 CDN 등)로 리다이렉트될 때 Authorization 을 넘기지 않는다.
+    urllib 기본 동작은 리다이렉트 대상이 어디든 헤더를 그대로 복사한다."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.remove_header("Authorization")
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
+_OPENER = urllib.request.build_opener(_StripAuthOnRedirect)
+
+
 class Client(object):
     def __init__(self, registry, repo):
         self.base = "https://%s/v2/%s/" % (registry, repo)
@@ -66,7 +81,7 @@ class Client(object):
         if self.token:
             req.add_header("Authorization", "Bearer " + self.token)
         try:
-            return urllib.request.urlopen(req, timeout=60)
+            return _OPENER.open(req, timeout=60)
         except urllib.error.HTTPError as e:
             if e.code == 401 and retry:
                 self._auth(e.headers.get("WWW-Authenticate", ""))
@@ -91,7 +106,7 @@ class Client(object):
         if user and pw:
             req.add_header("Authorization", "Basic " + base64.b64encode(("%s:%s" % (user, pw)).encode()).decode())
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with _OPENER.open(req, timeout=30) as r:
                 data = json.load(r)
         except urllib.error.HTTPError as e:
             raise ImageError("레지스트리 토큰 발급 실패 HTTP %d (비공개 이미지면 KISA_REGISTRY_* 환경변수 필요)" % e.code)
